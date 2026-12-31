@@ -27,6 +27,10 @@ body{color:#eef2ff;background:radial-gradient(ellipse at 15% 10%,#34206c 0,trans
 button{color:#10152b}button.primary{background:linear-gradient(135deg,#8b5cf6,#6366f1);color:white;box-shadow:0 3px 0 #39266e}button.mint{background:linear-gradient(135deg,#22d3ee,#67e8f9);color:#071525;box-shadow:0 3px 0 #087b93}button.pink{background:linear-gradient(135deg,#ec4899,#f472b6);color:#26091b;box-shadow:0 3px 0 #92265e}
 .notice,.player,.score,.roundStats{background:#121a35;border-color:#52618d;color:#eef2ff}.host{color:#392600}.avatar{background:#263254}
 @media(max-width:520px){.menuGrid{gap:10px}.menuTile{min-height:112px;padding:12px}.menuTile b{font-size:17px}.menuTile small{font-size:11px}.neonMark{letter-spacing:3px}}
+
+/* Einheitliche rote Schrift im gesamten Spiel */
+body, body * { color: #ff3030 !important; }
+body *::placeholder { color: #ff7777 !important; opacity: 1; }
 </style></head>
 <body>
 <section id="welcome" class="screen active"><div class="panel"><div class="spark">✏️ 🌈 🎨 ⭐</div><div class="logo">Sketch <span>Together</span></div><div class="sub">Einer zeichnet. Alle raten. Gemeinsam lachen!</div><button id="unlock" class="primary big" type="button" onclick="document.getElementById('welcome').classList.remove('active');document.getElementById('home').classList.add('active')">Zum Spielen tippen ✨</button><p class="muted small">Das fröhliche Zeichenspiel für Familie und Freunde</p></div></section>
