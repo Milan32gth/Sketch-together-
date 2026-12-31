@@ -77,7 +77,7 @@ service cloud.firestore {
         allow update: if isHost(roomId)
           || (signedIn() && request.auth.uid == playerId
             && request.resource.data.diff(resource.data).affectedKeys()
-              .hasOnly(['name', 'avatar', 'ready', 'lastSeen', 'active']));
+              .hasOnly(['name', 'avatar', 'ready', 'lastSeen', 'active', 'connected', 'rejoined']));
         allow delete: if isHost(roomId);
       }
 
