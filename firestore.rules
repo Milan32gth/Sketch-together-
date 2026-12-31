@@ -24,6 +24,13 @@ service cloud.firestore {
         && roomData(roomId).hostUid == request.auth.uid;
     }
 
+    function hostIsInactive(roomId) {
+      let hostId = roomData(roomId).hostUid;
+      let hostPlayerPath = /databases/$(database)/documents/rooms/$(roomId)/players/$(hostId);
+      return !exists(hostPlayerPath)
+        || get(hostPlayerPath).data.lastSeen < request.time - duration.value(45, 's');
+    }
+
     function isDrawer(roomId) {
       return signedIn() && roomExists(roomId)
         && roomData(roomId).drawerUid == request.auth.uid
