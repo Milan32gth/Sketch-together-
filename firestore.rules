@@ -24,6 +24,12 @@ service cloud.firestore {
         && roomData(roomId).hostUid == request.auth.uid;
     }
 
+    function successorIsActive(roomId) {
+      let successorPath = /databases/$(database)/documents/rooms/$(roomId)/players/$(request.auth.uid);
+      return exists(successorPath)
+        && get(successorPath).data.lastSeen >= request.time - duration.value(45, 's');
+    }
+
     function hostIsInactive(roomId) {
       let hostId = roomData(roomId).hostUid;
       let hostPlayerPath = /databases/$(database)/documents/rooms/$(roomId)/players/$(hostId);
