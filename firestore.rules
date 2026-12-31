@@ -84,7 +84,7 @@ service cloud.firestore {
       match /strokes/{strokeId} {
         allow read: if signedIn();
         allow create: if isDrawer(roomId) && !roomData(roomId).paused
-          && request.resource.data.keys().hasOnly(['color', 'width', 'points', 'createdAt'])
+          && request.resource.data.keys().hasOnly(['color', 'width', 'points', 'createdAt', 'chunkIndex', 'clientAt'])
           && request.resource.data.points is list
           && request.resource.data.points.size() > 0
           && request.resource.data.points.size() <= 1500;
