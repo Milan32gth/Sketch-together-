@@ -161,6 +161,95 @@ service cloud.firestore {
       }
     }
 
+
+    // Persistent player profiles. Keep private account data out of playerDirectory.
+    match /users/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['playerId', 'createdAt', 'displayName'])
+        && request.resource.data.playerId is string
+        && request.resource.data.playerId.size() >= 6
+        && request.resource.data.playerId.size() <= 24;
+      allow update: if signedIn()
+        && request.auth.uid == uid
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['displayName', 'photoURL', 'updatedAt']);
+      allow delete: if false;
+
+      match /gameHistory/{gameId} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && request.resource.data.keys().hasOnly([
+            'gameId', 'playedAt', 'players', 'finalScores', 'roundResults'
+          ])
+          && request.resource.data.gameId == gameId
+          && request.resource.data.playedAt is timestamp
+          && request.resource.data.players is list
+          && request.resource.data.players.size() <= 20
+          && request.resource.data.finalScores is list
+          && request.resource.data.roundResults is list;
+        allow update, delete: if false;
+      }
+
+      match /friends/{friendUid} {
+        allow read: if signedIn() && request.auth.uid == uid;
+        allow create: if signedIn()
+          && request.auth.uid == uid
+          && friendUid != uid
+          && request.resource.data.friendUid == friendUid
+          && request.resource.data.createdAt is timestamp
+          && (
+            (exists(/databases/$(database)/documents/friendRequests/$(friendUid + '_' + uid))
+              && get(/databases/$(database)/documents/friendRequests/$(friendUid + '_' + uid)).data.status == 'accepted')
+            ||
+            (exists(/databases/$(database)/documents/friendRequests/$(uid + '_' + friendUid))
+              && get(/databases/$(database)/documents/friendRequests/$(uid + '_' + friendUid)).data.status == 'accepted')
+          );
+        allow update: if false;
+        allow delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    match /playerDirectory/{playerId} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.playerId == playerId
+        && playerId.size() >= 6
+        && playerId.size() <= 24
+        && request.resource.data.keys().hasOnly(['uid', 'playerId', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    // Request IDs are deterministic: senderUid + '_' + recipientUid.
+    match /friendRequests/{requestId} {
+      allow read: if signedIn()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.toUid is string
+        && request.resource.data.toUid != request.auth.uid
+        && requestId == request.auth.uid + '_' + request.resource.data.toUid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.createdAt is timestamp
+        && request.resource.data.keys().hasOnly([
+          'fromUid', 'toUid', 'status', 'createdAt'
+        ]);
+      allow update: if signedIn()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.diff(resource.data).affectedKeys()
+          .hasOnly(['status', 'respondedAt'])
+        && request.resource.data.status in ['accepted', 'rejected']
+        && request.resource.data.respondedAt is timestamp;
+      allow delete: if signedIn()
+        && (resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid);
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
