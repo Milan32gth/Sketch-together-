@@ -1,0 +1,145 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function roomPath(roomId) {
+      return /databases/$(database)/documents/rooms/$(roomId);
+    }
+
+    function roomExists(roomId) {
+      return exists(roomPath(roomId));
+    }
+
+    function roomData(roomId) {
+      return get(roomPath(roomId)).data;
+    }
+
+    function isHost(roomId) {
+      return signedIn() && roomExists(roomId)
+        && roomData(roomId).hostUid == request.auth.uid;
+    }
+
+    function isDrawer(roomId) {
+      return signedIn() && roomExists(roomId)
+        && roomData(roomId).drawerUid == request.auth.uid
+        && roomData(roomId).status == 'playing';
+    }
+
+    function isPlaying(roomId) {
+      return roomExists(roomId) && roomData(roomId).status == 'playing';
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+        && request.resource.data.hostUid == request.auth.uid
+        && request.resource.data.status == 'lobby';
+
+      // Host controls the authoritative game state. Players may only
+      // start their own drawing timer or publish a reaction.
+      allow update: if isHost(roomId)
+        || (isDrawer(roomId)
+          && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['turnStartedAt', 'remainingMs', 'wasTimerStarted']))
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastReaction']))
+        || (signedIn()
+          && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastLobbyReaction'])
+          && resource.data.status == 'lobby');
+
+      allow delete: if false;
+
+      match /players/{playerId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && (request.auth.uid == playerId || isHost(roomId));
+        allow update: if isHost(roomId)
+          || (signedIn() && request.auth.uid == playerId
+            && request.resource.data.diff(resource.data).affectedKeys()
+              .hasOnly(['name', 'avatar', 'ready', 'lastSeen', 'active']));
+        allow delete: if isHost(roomId);
+      }
+
+      match /strokes/{strokeId} {
+        allow read: if signedIn();
+        allow create: if isDrawer(roomId) && !roomData(roomId).paused
+          && request.resource.data.keys().hasOnly(['color', 'width', 'points', 'createdAt'])
+          && request.resource.data.points is list
+          && request.resource.data.points.size() > 0
+          && request.resource.data.points.size() <= 1500;
+        allow update: if false;
+        allow delete: if isHost(roomId) || isDrawer(roomId);
+      }
+
+      match /guesses/{guessId} {
+        allow read: if signedIn();
+        allow create: if signedIn() && isPlaying(roomId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 18
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 80;
+        allow update: if false;
+        allow delete: if isHost(roomId);
+      }
+
+      match /gallery/{drawingId} {
+        allow read: if signedIn();
+        allow create, update: if isHost(roomId);
+        allow delete: if isHost(roomId);
+
+        match /strokes/{strokeId} {
+          allow read: if signedIn();
+          allow create, update: if isHost(roomId);
+          allow delete: if isHost(roomId);
+        }
+      }
+
+      match /votes/{voterId} {
+        allow read: if isHost(roomId)
+          || (signedIn() && request.auth.uid == voterId);
+        allow create: if signedIn()
+          && request.auth.uid == voterId
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.key is string
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/gallery/$(request.resource.data.key));
+        allow update, delete: if false;
+      }
+
+      match /lobbyChat/{messageId} {
+        allow read: if signedIn();
+        allow create: if signedIn()
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.text is string
+          && request.resource.data.text.size() > 0
+          && request.resource.data.text.size() <= 180;
+        allow update: if false;
+        allow delete: if isHost(roomId);
+      }
+
+      match /blocked/{playerId} {
+        allow read: if isHost(roomId)
+          || (signedIn() && request.auth.uid == playerId);
+        allow create, update, delete: if isHost(roomId);
+      }
+
+      // Deny every unlisted subcollection by default.
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
