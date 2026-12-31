@@ -128,6 +128,16 @@ service cloud.firestore {
         allow update, delete: if false;
       }
 
+      // Correct-answer notifications are private to the matching player and host.
+      match /privateMessages/{playerId} {
+        allow read: if signedIn()
+          && (request.auth.uid == playerId || isHost(roomId));
+        allow create, update: if isHost(roomId)
+          && request.resource.data.message is string
+          && request.resource.data.turnIndex is int;
+        allow delete: if isHost(roomId);
+      }
+
       match /lobbyChat/{messageId} {
         allow read: if signedIn();
         allow create: if signedIn()
