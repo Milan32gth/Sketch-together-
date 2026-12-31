@@ -236,7 +236,8 @@ service cloud.firestore {
         && request.resource.data.status == 'pending'
         && request.resource.data.createdAt is timestamp
         && request.resource.data.keys().hasOnly([
-          'fromUid', 'toUid', 'status', 'createdAt'
+          'fromUid', 'toUid', 'status', 'createdAt',
+          'fromName', 'fromPlayerId', 'toName', 'toPlayerId'
         ]);
       allow update: if signedIn()
         && resource.data.toUid == request.auth.uid
