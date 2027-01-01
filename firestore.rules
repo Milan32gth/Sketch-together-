@@ -239,11 +239,11 @@ service cloud.firestore {
           || resource.data.toUid == request.auth.uid
         );
 
+      // Incoming-request queries are always constrained by toUid == auth.uid.
+      // Keep list authorization aligned with that query so Firestore can prove
+      // that every returned document belongs to the signed-in recipient.
       allow list: if signedIn()
-        && (
-          resource.data.fromUid == request.auth.uid
-          || resource.data.toUid == request.auth.uid
-        );
+        && resource.data.toUid == request.auth.uid;
 
       allow create: if signedIn()
         && request.resource.data.fromUid == request.auth.uid
