@@ -34,7 +34,7 @@ service cloud.firestore {
       let hostId = roomData(roomId).hostUid;
       let hostPlayerPath = /databases/$(database)/documents/rooms/$(roomId)/players/$(hostId);
       return !exists(hostPlayerPath)
-        || get(hostPlayerPath).data.lastSeen < request.time - duration.value(45, 's');
+        || get(hostPlayerPath).data.lastSeen < request.time - duration.value(105, 's');
     }
 
     function isDrawer(roomId) {
@@ -57,6 +57,13 @@ service cloud.firestore {
       // Host controls the authoritative game state. Players may only
       // start their own drawing timer or publish a reaction.
       allow update: if isHost(roomId)
+        // The oldest active player may take over after the host has been inactive.
+        || (signedIn()
+          && successorIsActive(roomId)
+          && hostIsInactive(roomId)
+          && request.resource.data.hostUid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['hostUid', 'hostChangedAt']))
         || (isDrawer(roomId)
           && request.resource.data.diff(resource.data).affectedKeys()
              .hasOnly(['turnStartedAt', 'remainingMs', 'wasTimerStarted']))
