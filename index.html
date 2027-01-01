@@ -227,7 +227,7 @@ async function sendSocialInvite(friendUid,type){
   if(type==="lobby"){
    if(!roomId||!isHost){friendMsg("Du musst zuerst eine eigene Lobby erstellen, um jemanden einzuladen.");return}
    const room=await db.collection("rooms").doc(roomId).get();
-   if(!room.exists||room.data().status!=="lobby"||room.data().hostUid!==uid){friendMsg("Deine Lobby ist nicht verfügbar.");return}
+   if(!room.exists||room.data().status!=="lobby"||room.data().hostUid!==uid){friendMsg("Du musst Host einer offenen Lobby sein.");return}
    roomCode=roomId;
   }
   const me=await db.collection("users").doc(uid).get();
@@ -266,7 +266,7 @@ async function renderFriends(){
  friends.forEach(d=>{
   const x=d.data();
   if(fb){const row=document.createElement("div");row.className="player";row.style.margin="8px 0";const name=document.createElement("b");name.textContent=x.friendName||"Freund";const id=document.createElement("span");id.className="small muted";id.textContent=x.friendPlayerId||"";const remove=document.createElement("button");remove.textContent="Entfernen";remove.onclick=async()=>{if(confirm("Freund entfernen?")){await d.ref.delete();renderFriends()}};row.append(name,id,remove);fb.append(row);}
-  if(lobbyFb){const row=document.createElement("div");row.className="player";row.style.margin="8px 0";const name=document.createElement("b");name.textContent=x.friendName||"Freund";const id=document.createElement("span");id.className="small muted";id.textContent=x.friendPlayerId||"";const play=document.createElement("button");play.className="mint";play.textContent="Spielanfrage";play.onclick=()=>sendSocialInvite(x.friendUid,"play");const invite=document.createElement("button");invite.className="primary";invite.textContent="In Lobby holen";invite.disabled=!isHost||!roomId;invite.title=invite.disabled?"Nur der Host kann Freunde in seine aktive Lobby einladen.":"";invite.onclick=()=>sendSocialInvite(x.friendUid,"lobby");row.append(name,id,play,invite);lobbyFb.append(row);}
+  if(lobbyFb){const row=document.createElement("div");row.className="player";row.style.margin="8px 0";const name=document.createElement("b");name.textContent=x.friendName||"Freund";const id=document.createElement("span");id.className="small muted";id.textContent=x.friendPlayerId||"";const invite=document.createElement("button");invite.className="primary";invite.textContent="In Lobby holen";const canInvite=!!(roomId&&room&&room.hostUid===uid&&room.status==="lobby");invite.disabled=!canInvite;invite.title=invite.disabled?"Nur der Host einer offenen Lobby kann Freunde einladen.":"";invite.onclick=()=>sendSocialInvite(x.friendUid,"lobby");row.append(name,id,invite);lobbyFb.append(row);}
  });
  const social=await db.collection("socialInvites").where("toUid","==",uid).where("status","==","pending").get();
  const sb=$("socialRequestsList");if(sb){sb.innerHTML="";if(social.empty)sb.innerHTML='<p class="small muted">Keine offenen Einladungen.</p>';}
