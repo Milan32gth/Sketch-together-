@@ -230,13 +230,25 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
-    // Request IDs are deterministic: senderUid + '_' + recipientUid.
+    // Friend requests: only sender and recipient can access a request.
     match /friendRequests/{requestId} {
-      // Sender may check their deterministic request document even before it exists.
-      // Recipients may read requests addressed to them.
-      allow read: if signedIn()
+      // A sender can check their own deterministic request ID, including before creation.
+      allow get: if signedIn()
         && (
-          requestId.matches('^' + request.auth.uid + '_.*
+          requestId.matches('^' + request.auth.uid + '_.*$')
+          || resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid
+        );
+
+      // Queries must be constrained by fromUid == current UID or toUid == current UID.
+      allow list: if signedIn()
+        && (
+          resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid
+        );
+
+      allow create: if signedIn()
+        && request.resource.data.fromUid == request.auth.uid
         && request.resource.data.toUid is string
         && request.resource.data.toUid != request.auth.uid
         && requestId == request.auth.uid + '_' + request.resource.data.toUid
@@ -246,6 +258,7 @@ service cloud.firestore {
           'fromUid', 'toUid', 'status', 'createdAt',
           'fromName', 'fromPlayerId', 'toName', 'toPlayerId'
         ]);
+
       allow update: if signedIn()
         && resource.data.toUid == request.auth.uid
         && resource.data.status == 'pending'
@@ -253,9 +266,12 @@ service cloud.firestore {
           .hasOnly(['status', 'respondedAt'])
         && request.resource.data.status in ['accepted', 'rejected']
         && request.resource.data.respondedAt is timestamp;
+
       allow delete: if signedIn()
-        && (resource.data.fromUid == request.auth.uid
-          || resource.data.toUid == request.auth.uid);
+        && (
+          resource.data.fromUid == request.auth.uid
+          || resource.data.toUid == request.auth.uid
+        );
     }
 
     match /socialInvites/{inviteId} {
