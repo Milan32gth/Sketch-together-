@@ -242,8 +242,17 @@ function watchNotifications(){
  notificationUnsubscribe.forEach(fn=>fn());notificationUnsubscribe=[];
  if(!uid)return;
  let firstFriend=true,firstInvite=true;
- const friendUnsub=db.collection("friendRequests").where("toUid","==",uid).where("status","==","pending").onSnapshot(snap=>{if(!firstFriend&&snap.size>0)setSettingsNotification(true);else if(firstFriend&&snap.size>0&&!notificationSeen)setSettingsNotification(true);firstFriend=false;});
- const inviteUnsub=db.collection("socialInvites").where("toUid","==",uid).where("status","==","pending").onSnapshot(snap=>{if(!firstInvite&&snap.size>0)setSettingsNotification(true);else if(firstInvite&&snap.size>0&&!notificationSeen)setSettingsNotification(true);firstInvite=false;});
+ const friendUnsub=db.collection("friendRequests").where("toUid","==",uid).where("status","==","pending").onSnapshot(snap=>{
+  if(snap.size>0)setSettingsNotification(true);
+  firstFriend=false;
+  // Refresh the visible request list immediately when a new request arrives.
+  if($("settings")?.classList.contains("active"))renderFriends().catch(e=>friendMsg("Anfragen konnten nicht geladen werden: "+e.message));
+ });
+ const inviteUnsub=db.collection("socialInvites").where("toUid","==",uid).where("status","==","pending").onSnapshot(snap=>{
+  if(snap.size>0)setSettingsNotification(true);
+  firstInvite=false;
+  if($("settings")?.classList.contains("active"))renderFriends().catch(e=>friendMsg("Einladungen konnten nicht geladen werden: "+e.message));
+ });
  notificationUnsubscribe=[friendUnsub,inviteUnsub];
 }
 async function renderFriends(){
