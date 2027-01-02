@@ -284,6 +284,41 @@ service cloud.firestore {
         && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
     }
 
+
+    // Öffentliche globale Punktestatistik. Jeder Spieler darf nur sein eigenes
+    // Ranglistendokument erstellen und aktualisieren; alle angemeldeten Spieler
+    // dürfen die Rangliste lesen.
+    match /globalLeaderboard/{playerUid} {
+      allow read: if signedIn();
+      allow create: if signedIn()
+        && request.auth.uid == playerUid
+        && request.resource.data.uid == playerUid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 18
+        && request.resource.data.totalPoints is number
+        && request.resource.data.totalPoints >= 0
+        && request.resource.data.gamesPlayed is int
+        && request.resource.data.gamesPlayed >= 1
+        && request.resource.data.lastRoomId is string
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'totalPoints', 'gamesPlayed', 'updatedAt', 'lastRoomId'
+        ]);
+      allow update: if signedIn()
+        && request.auth.uid == playerUid
+        && request.resource.data.uid == playerUid
+        && request.resource.data.displayName is string
+        && request.resource.data.displayName.size() <= 18
+        && request.resource.data.totalPoints is number
+        && request.resource.data.totalPoints >= resource.data.totalPoints
+        && request.resource.data.gamesPlayed is int
+        && request.resource.data.gamesPlayed >= resource.data.gamesPlayed
+        && request.resource.data.lastRoomId is string
+        && request.resource.data.keys().hasOnly([
+          'uid', 'displayName', 'totalPoints', 'gamesPlayed', 'updatedAt', 'lastRoomId'
+        ]);
+      allow delete: if false;
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }
