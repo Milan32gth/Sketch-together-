@@ -236,8 +236,19 @@ async function ensureFriendProfile(user){
  myPlayerId=playerId;
  $("myPlayerId").textContent=myPlayerId;
  startAccountPresence();
- await syncAcceptedFriendRequests();
- await renderFriends();
+ // Social data is optional and must not prevent the core profile/player ID from loading.
+ try{
+  await syncAcceptedFriendRequests();
+ }catch(e){
+  console.error("Freundschaftssynchronisierung fehlgeschlagen",e);
+  friendMsg("Freundschaftsdaten konnten nicht synchronisiert werden: "+(e.code||e.message));
+ }
+ try{
+  await renderFriends();
+ }catch(e){
+  console.error("Freundesliste konnte nicht geladen werden",e);
+  friendMsg("Freundesliste konnte nicht geladen werden: "+(e.code||e.message));
+ }
 }
 async function syncAcceptedFriendRequests(){
  const sent=await db.collection("friendRequests").where("fromUid","==",uid).where("status","==","accepted").get();
