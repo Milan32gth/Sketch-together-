@@ -203,16 +203,41 @@ let myPlayerId="";
 function makePlayerId(){return "ST"+Math.random().toString(36).slice(2,10).toUpperCase()}
 function friendMsg(t){const a=$("friendMessage"),b=$("lobbyFriendMessage");if(a)a.textContent=t;if(b)b.textContent=t}
 async function ensureFriendProfile(user){
- const ref=db.collection("users").doc(user.uid);let snap=await ref.get();let profile=snap.exists?snap.data():null;
- const accountName=String(user.displayName||user.email?.split("@")[0]||profile?.displayName||"Spieler").trim().slice(0,18)||"Spieler";
- if(!profile?.playerId){profile={...(profile||{}),playerId:makePlayerId()};}
- if(!profile?.displayName||profile.displayName==="Spieler")profile.displayName=accountName;
- const now= firebase.firestore.FieldValue.serverTimestamp();
- await ref.set({playerId:profile.playerId,displayName:profile.displayName,createdAt:profile.createdAt||now,updatedAt:now},{merge:true});
- await db.collection("playerDirectory").doc(profile.playerId).set({uid:user.uid,playerId:profile.playerId,displayName:profile.displayName,createdAt:now,updatedAt:now},{merge:true});
- myPlayerId=profile.playerId;$("myPlayerId").textContent=myPlayerId;
+ const ref=db.collection("users").doc(user.uid);
+ const snap=await ref.get();
+ const profile=snap.exists?snap.data():{};
+ const accountName=String(user.displayName||user.email?.split("@")[0]||profile.displayName||"Spieler").trim().slice(0,18)||"Spieler";
+ let playerId=String(profile.playerId||"").trim();
+ if(!/^ST[A-Z0-9]{6,22}$/.test(playerId))playerId=makePlayerId();
+ const displayName=(!profile.displayName||profile.displayName==="Spieler")?accountName:String(profile.displayName).trim().slice(0,18);
+ const now=firebase.firestore.FieldValue.serverTimestamp();
+ // Never rewrite createdAt on an existing profile: Firestore rules intentionally make it immutable.
+ if(!snap.exists){
+  await ref.set({playerId,displayName,createdAt:now,updatedAt:now});
+ }else{
+  const patch={playerId,displayName,updatedAt:now};
+  await ref.set(patch,{merge:true});
+ }
+ const directoryRef=db.collection("playerDirectory").doc(playerId);
+ const directorySnap=await directoryRef.get();
+ if(directorySnap.exists){
+  const directoryData=directorySnap.data()||{};
+  if(directoryData.uid!==user.uid){
+   playerId=makePlayerId();
+   await ref.set({playerId,updatedAt:now},{merge:true});
+   await db.collection("playerDirectory").doc(playerId).set({uid:user.uid,playerId,displayName,createdAt:now,updatedAt:now});
+  }else{
+   // Existing directory documents may only update their public display name and timestamp.
+   await directoryRef.set({displayName,updatedAt:now},{merge:true});
+  }
+ }else{
+  await directoryRef.set({uid:user.uid,playerId,displayName,createdAt:now,updatedAt:now});
+ }
+ myPlayerId=playerId;
+ $("myPlayerId").textContent=myPlayerId;
  startAccountPresence();
- await syncAcceptedFriendRequests();await renderFriends();
+ await syncAcceptedFriendRequests();
+ await renderFriends();
 }
 async function syncAcceptedFriendRequests(){
  const sent=await db.collection("friendRequests").where("fromUid","==",uid).where("status","==","accepted").get();
@@ -294,7 +319,22 @@ $("addFriendButton").onclick=async()=>{
  }catch(e){friendMsg("Fehler: "+e.message)}
 };
 $("copyPlayerId").onclick=()=>{if(myPlayerId)navigator.clipboard?.writeText(myPlayerId).then(()=>friendMsg("Spieler-ID kopiert.")).catch(()=>friendMsg("ID: "+myPlayerId))};
-async function enterApp(user){uid=user.uid;notificationSeen=false;watchNotifications();ensureFriendProfile(user).catch(e=>friendMsg("Profil konnte nicht geladen werden: "+e.message));show("home");startPresence();const code=new URLSearchParams(location.search).get("room");if(code){$("roomCodeInput").value=code;openPlayOptions();askName({type:"join",code})}}
+let profileInitPromise=null;
+async function enterApp(user){
+ uid=user.uid;
+ notificationSeen=false;
+ watchNotifications();
+ show("home");
+ if(!profileInitPromise||profileInitPromise.uid!==user.uid){
+  const task=ensureFriendProfile(user).catch(e=>{console.error("Profilinitialisierung fehlgeschlagen",e);friendMsg("Profil konnte nicht geladen werden: "+e.message);throw e;});
+  task.uid=user.uid;
+  profileInitPromise=task;
+ }
+ try{await profileInitPromise;}catch(e){return;}
+ startPresence();
+ const code=new URLSearchParams(location.search).get("room");
+ if(code){$("roomCodeInput").value=code;openPlayOptions();askName({type:"join",code})}
+}
 auth.onAuthStateChanged(user=>{if(user&&!user.isAnonymous){enterApp(user)}else{stopAccountPresence();uid=null;show("authScreen");if(user?.isAnonymous)auth.signOut().catch(()=>{});}});
 
 </script></body></html>
