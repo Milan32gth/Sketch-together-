@@ -293,15 +293,14 @@ async function sendSocialInvite(friendUid,type){
    roomCode=roomId;
   }
   const me=await db.collection("users").doc(uid).get();
-  const id=uid+"_"+friendUid+"_"+type;
-  const inviteRef=db.collection("socialInvites").doc(id);
-  const existing=await inviteRef.get();
-  if(existing.exists&&existing.data().status==="pending"){friendMsg("Diese Einladung ist bereits offen.");return false}
+  // Always create a new invite document. Reusing a deterministic ID would turn
+  // a later invitation into an update, which recipients-only rules correctly deny.
+  const inviteRef=db.collection("socialInvites").doc();
   await inviteRef.set({fromUid:uid,toUid:friendUid,fromName:me.data()?.displayName||"Freund",type,roomId:roomCode,status:"pending",createdAt:firebase.firestore.FieldValue.serverTimestamp()});
   friendMsg(type==="lobby"?"Lobby-Einladung gesendet. Dein Freund muss sie annehmen.":"Spielanfrage gesendet. Dein Freund muss sie annehmen.");
   return true;
- }catch(e){friendMsg("Einladung fehlgeschlagen: "+e.message);return false}
-}
+ }catch(e){console.error("Social-Einladung fehlgeschlagen",e);friendMsg("Einladung fehlgeschlagen: "+(e.code||e.message));return false}
+ }
 let notificationUnsubscribe=[];let notificationSeen=false;
 function setSettingsNotification(hasNew){const dot=$("settingsNotificationDot");if(dot)dot.classList.toggle("hidden",!hasNew)}
 function watchNotifications(){
