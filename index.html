@@ -59,10 +59,38 @@ firebase.initializeApp(firebaseConfig);const auth=firebase.auth(),db=firebase.fi
 const $=id=>document.getElementById(id);let authReadyPromise=null,uid=null,roomId=null,room=null,players=[],isHost=false,playerName="",pendingAction=null,roomUnsub=null,playersUnsub=null,strokesUnsub=null,chatUnsub=null,guessUnsub=null,lastReactionId=null,lastLobbyReactionId=null,timerInterval=null,selectedAvatar="🦊",strokes=[],currentColor="#30264f",erase=false,activeStroke=null,localStrokes=[],lastGuessTurn="",brushWidth=8,roundStartScores={},lastDrawerUid=null,autoAdvanceKey="",advancingTurn=false;
 const prompts=["Sonnenblume","Flugzeug","Einhorn","Pizza","Fahrrad","Regenbogen","Schmetterling","Roboter","Schloss","Delfin","Kaktus","Rakete","Pinguin","Geburtstagstorte","Fußball","Schneemann","Elefant","Leuchtturm","Ananas","Gitarre","Zahnbürste","Heißluftballon","Schildkröte","Krone","Eiscreme","Biene","U-Boot","Wolke","Drache","Banane","Katze","Hund","Haus","Baum","Auto","Bus","Zug","Schiff","Hubschrauber","Mond","Stern","Sonne","Regenwolke","Blitz","Schirm","Schuh","Hut","Brille","Uhr","Tasche","Rucksack","Buch","Bleistift","Schere","Tasse","Teller","Löffel","Kuchen","Hamburger","Apfel","Erdbeere","Wassermelone","Karotte","Käse","Donut","Keks","Popcorn","Krokodil","Löwe","Giraffe","Affe","Frosch","Igel","Eule","Papagei","Hai","Wal","Krabbe","Qualle","Schlange","Pferd","Schaf","Kuh","Schwein","Hase","Maus","Fuchs","Bär","Pflaster","Schlüssel","Kerze","Laterne","Schneeflocke","Schlitten","Krankenwagen","Feuerwehrauto","Polizeiauto","Pyramide","Vulkan","Schnecke"];
 const colors=["#30264f","#f44336","#ff8a00","#ffd600","#61bd4f","#00bcd4","#2878ff","#8747e8","#ff5ca8","#8d5a35","#111111","#ffffff"];
-function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}const CURRENT_PATCH_VERSION="2027.01.02.1";
-const CURRENT_PATCHNOTES=[{title:"✨ Effekte",items:["Yay-Sound und goldene Richtig-Anzeige bei korrekten Lösungen.","Konfetti, Sternenexplosion und goldener Bildschirmrahmen.","Speedbonus, Combo-Effekt und Legendary-Anzeige für besonders schnelle Lösungen.","Countdown-Beep in den letzten fünf Sekunden und Fehlerton bei Zeitablauf.","Tada-Sound und Siegestanz beim Rundensieg.","Drumroll, Feuerwerk und Medailleneffekte bei der Siegerehrung."]},{title:"💬 Bedienung",items:["Schnelle Reaktionen wurden aus Lobby und Spiel entfernt."]}];
-function showPatchnotesIfNew(){const seen=localStorage.getItem("sketchSeenPatchVersion");if(seen===CURRENT_PATCH_VERSION)return;$("patchnotesVersion").textContent="Update "+CURRENT_PATCH_VERSION;$("patchnotesContent").innerHTML="";CURRENT_PATCHNOTES.forEach(group=>{const h=document.createElement("h3");h.textContent=group.title;const ul=document.createElement("ul");group.items.forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.appendChild(li)});$("patchnotesContent").append(h,ul)});$("patchnotesPopup").classList.add("show")}
-function closePatchnotes(){localStorage.setItem("sketchSeenPatchVersion",CURRENT_PATCH_VERSION);$("patchnotesPopup").classList.remove("show")}
+function show(id){document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));$(id).classList.add("active")}// Bei JEDEM veröffentlichten Update diese Versionsnummer erhöhen und die Liste ersetzen.
+const CURRENT_PATCH_VERSION="2027.01.02.2";
+const CURRENT_PATCHNOTES=[
+ {title:"🐛 Fehlerbehebungen",items:[
+  "Falsche Antworten werden nicht mehr als richtige Lösung gewertet.",
+  "Die Prüfung von Lobby-Einladungen wurde korrigiert, damit Einladungen erstellt werden können."
+ ]},
+ {title:"🔐 Einladungen",items:[
+  "Die Berechtigung für das Nachschlagen einer neuen Lobby-Einladung wurde angepasst."
+ ]}
+];
+function showPatchnotesIfNew(){
+ const popup=$("patchnotesPopup");
+ if(!popup)return;
+ let seen="";
+ try{seen=localStorage.getItem("sketchSeenPatchVersion")||"";}catch(e){console.warn("Patchnotes-Status konnte nicht gelesen werden.",e)}
+ if(seen===CURRENT_PATCH_VERSION)return;
+ $("patchnotesVersion").textContent="Update "+CURRENT_PATCH_VERSION;
+ const content=$("patchnotesContent");
+ content.innerHTML="";
+ CURRENT_PATCHNOTES.forEach(group=>{
+  const h=document.createElement("h3");h.textContent=group.title;
+  const ul=document.createElement("ul");
+  group.items.forEach(item=>{const li=document.createElement("li");li.textContent=item;ul.appendChild(li)});
+  content.append(h,ul);
+ });
+ popup.classList.add("show");
+}
+function closePatchnotes(){
+ try{localStorage.setItem("sketchSeenPatchVersion",CURRENT_PATCH_VERSION);}catch(e){console.warn("Patchnotes-Status konnte nicht gespeichert werden.",e)}
+ $("patchnotesPopup").classList.remove("show");
+}
 const EXTRA_TOPIC_GROUPS={"Berufe":["Pilot","Feuerwehrmann","Arzt","Lehrer","Astronaut","Koch","Polizist","Bäcker","Mechaniker","Tierarzt"],"Orte":["Flughafen","Bahnhof","Schule","Museum","Stadion","Krankenhaus","Bibliothek","Campingplatz","Leuchtturm","Burg"],"Technik":["Computer","Handy","Kopfhörer","Drohne","Kamera","Fernseher","Tastatur","Mikrofon","Drucker","Satellit"],"Sport":["Fußball","Basketball","Tennis","Schwimmen","Fahrradrennen","Ski","Boxhandschuhe","Pokal","Skateboard","Torwart"],"Reisen":["Koffer","Reisepass","Zelt","Landkarte","Campingbus","Kreuzfahrtschiff","Strand","Bergbahn","Hotel","Kompass"],"Weltraum":["Planet","Sternschnuppe","Raumschiff","Mondlandung","Raketenstart","Mars","Astronaut","Sonde","Galaxie","Raumstation"]};
 function applyModpackVisuals(){document.body.classList.remove("mod-space","mod-royal","mod-retro","mod-glitch")}
 function defaultTurnMs(){return 120000}
