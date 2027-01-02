@@ -121,7 +121,7 @@ function playYaySound(){try{const C=window.AudioContext||window.webkitAudioConte
    if(processedGuessIds.has(doc.id))continue;
    processedGuessIds.add(doc.id);
    const g=doc.data();
-   if(norm(g.text)!==norm(room.prompt)){}
+   if(norm(g.text)!==norm(room.prompt))continue;
    try{
     const won=await db.runTransaction(async tx=>{
      const rr=roomRef(),pr=playerRef(g.uid),gr=rr.collection("guesses").doc(doc.id);
