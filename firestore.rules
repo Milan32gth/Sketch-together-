@@ -252,39 +252,7 @@ service cloud.firestore {
       // The sender reads the deterministic invite document before creating it.
       // Permit that get by ID prefix even when the document does not exist yet.
       allow get: if signedIn()
-        && (inviteId.matches('^' + request.auth.uid + '_.*
-      allow create: if signedIn()
-        && request.resource.data.fromUid == request.auth.uid
-        && request.resource.data.toUid is string
-        && request.resource.data.toUid != request.auth.uid
-        && exists(/databases/$(database)/documents/users/$(request.auth.uid)/friends/$(request.resource.data.toUid))
-        && request.resource.data.type in ['play', 'lobby']
-        && request.resource.data.status == 'pending'
-        && request.resource.data.fromName is string
-        && request.resource.data.createdAt is timestamp
-        && request.resource.data.keys().hasOnly([
-          'fromUid', 'toUid', 'fromName', 'type', 'roomId', 'status', 'createdAt'
-        ])
-        && (request.resource.data.type == 'play'
-          || (request.resource.data.roomId is string
-            && exists(/databases/$(database)/documents/rooms/$(request.resource.data.roomId))
-            && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.hostUid == request.auth.uid
-            && get(/databases/$(database)/documents/rooms/$(request.resource.data.roomId)).data.status == 'lobby'));
-      allow update: if signedIn()
-        && resource.data.toUid == request.auth.uid
-        && resource.data.status == 'pending'
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'respondedAt'])
-        && request.resource.data.status in ['accepted', 'rejected']
-        && request.resource.data.respondedAt is timestamp;
-      allow delete: if signedIn()
-        && (resource.data.fromUid == request.auth.uid || resource.data.toUid == request.auth.uid);
-    }
-
-    match /{document=**} {
-      allow read, write: if false;
-    }
-  }
-})
+        && (inviteId.matches('^' + request.auth.uid + '_.*$')
           || resource.data.fromUid == request.auth.uid
           || resource.data.toUid == request.auth.uid);
       allow list: if signedIn()
