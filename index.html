@@ -207,9 +207,11 @@ async function ensureFriendProfile(user){
  const accountName=String(user.displayName||user.email?.split("@")[0]||profile?.displayName||"Spieler").trim().slice(0,18)||"Spieler";
  if(!profile?.playerId){profile={...(profile||{}),playerId:makePlayerId()};}
  if(!profile?.displayName||profile.displayName==="Spieler")profile.displayName=accountName;
- await ref.set({playerId:profile.playerId,displayName:profile.displayName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
- await db.collection("playerDirectory").doc(profile.playerId).set({uid:user.uid,playerId:profile.playerId,displayName:profile.displayName,updatedAt:firebase.firestore.FieldValue.serverTimestamp()},{merge:true});
+ const now= firebase.firestore.FieldValue.serverTimestamp();
+ await ref.set({playerId:profile.playerId,displayName:profile.displayName,createdAt:profile.createdAt||now,updatedAt:now},{merge:true});
+ await db.collection("playerDirectory").doc(profile.playerId).set({uid:user.uid,playerId:profile.playerId,displayName:profile.displayName,createdAt:now,updatedAt:now},{merge:true});
  myPlayerId=profile.playerId;$("myPlayerId").textContent=myPlayerId;
+ startAccountPresence();
  await syncAcceptedFriendRequests();await renderFriends();
 }
 async function syncAcceptedFriendRequests(){
@@ -269,7 +271,7 @@ async function renderFriends(){
  friendPresenceUnsubs.forEach(fn=>fn());friendPresenceUnsubs=[];
  for(const d of friends.docs){
   const x=d.data();let displayName=String(x.friendName||"").trim();
-  if((!displayName||displayName==="Freund"||displayName==="Spieler")&&x.friendUid){
+  if((!displayName||displayName==="Freund"||displayName==="Spieler")&&x.friendUid&&x.nicknameEdited!==true){
    try{const profile=await db.collection("users").doc(x.friendUid).get();const pdata=profile.exists?profile.data():{};displayName=String(pdata?.displayName||pdata?.name||"").trim();if(!displayName&&pdata?.email)displayName=String(pdata.email).split("@")[0];if(displayName)await d.ref.update({friendName:displayName});}catch(e){console.warn("Freundesname konnte nicht geladen werden",e)}
   }
   displayName=displayName||"Unbenannter Freund";
@@ -292,7 +294,7 @@ $("addFriendButton").onclick=async()=>{
  }catch(e){friendMsg("Fehler: "+e.message)}
 };
 $("copyPlayerId").onclick=()=>{if(myPlayerId)navigator.clipboard?.writeText(myPlayerId).then(()=>friendMsg("Spieler-ID kopiert.")).catch(()=>friendMsg("ID: "+myPlayerId))};
-async function enterApp(user){uid=user.uid;notificationSeen=false;startAccountPresence();watchNotifications();ensureFriendProfile(user).catch(e=>friendMsg("Profil konnte nicht geladen werden: "+e.message));show("home");startPresence();const code=new URLSearchParams(location.search).get("room");if(code){$("roomCodeInput").value=code;openPlayOptions();askName({type:"join",code})}}
+async function enterApp(user){uid=user.uid;notificationSeen=false;watchNotifications();ensureFriendProfile(user).catch(e=>friendMsg("Profil konnte nicht geladen werden: "+e.message));show("home");startPresence();const code=new URLSearchParams(location.search).get("room");if(code){$("roomCodeInput").value=code;openPlayOptions();askName({type:"join",code})}}
 auth.onAuthStateChanged(user=>{if(user&&!user.isAnonymous){enterApp(user)}else{stopAccountPresence();uid=null;show("authScreen");if(user?.isAnonymous)auth.signOut().catch(()=>{});}});
 
 </script></body></html>
