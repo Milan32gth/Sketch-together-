@@ -141,9 +141,8 @@ function playYaySound(){try{const C=window.AudioContext||window.webkitAudioConte
   }
  });
 }
-function survivalEnabled(){return !!room?.activeModpacks?.survival}
 function survivalConfig(){return {...defaultSurvivalConfig(),...(room?.survivalConfig||{})}}
-async async function readyToggle(){const p=players.find(x=>x.uid===uid);if(!p)return;await playerRef().update({ready:!p.ready})}
+async function readyToggle(){const p=players.find(x=>x.uid===uid);if(!p)return;await playerRef().update({ready:!p.ready})}
 async function startGame(){if(!isHost||players.length<2||!players.every(p=>p.ready))return;const first=players[0],firstPrompt=choosePrompt([]);if(survivalEnabled()){const batch=db.batch();players.forEach(p=>batch.update(playerRef(p.uid),{survivalLives:survivalConfig().lives,survivalEliminated:false}));await batch.commit()}await roomRef().update({status:"playing",turnIndex:0,round:1,drawerUid:first.uid,prompt:firstPrompt,usedPrompts:[firstPrompt],solvedBy:null,correctGuessOrder:[],turnFinished:false,startedAt:firebase.firestore.FieldValue.serverTimestamp(),turnStartedAt:null,remainingMs:defaultTurnMs(),wasTimerStarted:false,timeUp:false,paused:false,survivalConfig:survivalEnabled()?survivalConfig():null,survivalBonusAwarded:false});startLoading()}
 function startLoading(){if(!$("loading").classList.contains("active")&&room?.status==="playing"){show("loading");setTimeout(()=>{if(room?.status==="playing")countdown()},1600)}}
 function countdown(){show("countdown");let n=3;$("countNum").textContent=n;playTone(440,100);const t=setInterval(()=>{n--;if(n<=0){clearInterval(t);playTone(700,180);renderGame();show("game")}else{$("countNum").textContent=n;playTone(440+n*80,100)}},850)}
